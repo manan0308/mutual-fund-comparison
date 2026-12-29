@@ -1,6 +1,6 @@
 # Mutual Fund Regret Calculator
 
-Compare the same rupee investment in two Indian mutual funds. Enter a monthly SIP or a lump sum and see the difference at the last available common NAV. The built-in example loads the direct and regular growth options of one scheme. You can also search by name or six-digit scheme code.
+Compare the same rupee investment in two Indian mutual funds. Enter a monthly SIP or a lump sum and see the difference at the last available common NAV. Select the Parag Parikh Flexi Cap shortcut to compare its direct and regular growth plans. You can also search by name or six-digit scheme code.
 
 ## Run locally
 
@@ -15,7 +15,7 @@ npm run build
 npm start
 ```
 
-Open [the calculator](http://127.0.0.1:3001/). Click **Load a direct vs regular example**, then **Compare funds**. The example uses the same live data paths as manual search. Search and valuation require internet access. The tests use local fixtures.
+Open [the calculator](http://127.0.0.1:3001/). Click **Load Parag Parikh Flexi Cap · Direct vs Regular**, then **Compare funds**. The shortcut uses the same live data paths as manual search. Search and valuation require internet access. The tests use local fixtures.
 
 - **Fund Analysis** shows the rupee gap between the two plans and each plan’s cumulative return. An optional price index appears when matching observations are available.
 - **Portfolio Builder** lets you plan contributions and download a JSON file. Save the file before changing tabs.

@@ -76,7 +76,7 @@ const FundAnalysis = () => {
     return true;
   };
 
-  const loadExample = async () => {
+  const loadPlanPair = async () => {
     setLoading(true);
     setError(null);
     setResults(null);
@@ -84,7 +84,7 @@ const FundAnalysis = () => {
       const [[direct], [regular]] = await Promise.all([
         apiService.searchFunds('122639'), apiService.searchFunds('122640')
       ]);
-      if (!direct || !regular) throw new Error('Example unavailable. Search for two schemes instead.');
+      if (!direct || !regular) throw new Error('Plan data unavailable. Search for two schemes instead.');
       setSelectedFund1(direct);
       setSelectedFund2(regular);
     } catch (err) {
@@ -174,9 +174,9 @@ const FundAnalysis = () => {
           Values exclude taxes, exit loads and cash payouts. The optional index uses prices without dividends.
         </p>
 
-        <button type="button" disabled={loading} onClick={loadExample}
+        <button type="button" disabled={loading} onClick={loadPlanPair}
           className="text-blue-700 underline underline-offset-4 mb-6 text-sm font-medium">
-          Load a direct vs regular example
+          Load Parag Parikh Flexi Cap · Direct vs Regular
         </button>
 
         {/* Fund Selection */}
