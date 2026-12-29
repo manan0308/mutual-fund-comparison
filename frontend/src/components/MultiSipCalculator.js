@@ -1,85 +1,11 @@
 import React, { useState } from 'react';
-import { Plus, Trash2, Calculator, TrendingUp, AlertTriangle, CheckCircle, Calendar } from 'lucide-react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, AreaChart, Area } from 'recharts';
+import { Trash2, Calculator, AlertTriangle, CheckCircle } from 'lucide-react';
+import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
 import { apiService } from '../services/api';
 
-const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82CA9D'];
+import FundSearchDropdown from './FundSearchDropdown';
 
-const FundSearchDropdown = ({ onSelect, excludeIds = [] }) => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [funds, setFunds] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [isOpen, setIsOpen] = useState(false);
-
-  React.useEffect(() => {
-    const searchFunds = async () => {
-      if (searchTerm.length < 2) {
-        setFunds([]);
-        return;
-      }
-      
-      setLoading(true);
-      try {
-        const results = await apiService.searchFunds(searchTerm);
-        setFunds(results.filter(fund => !excludeIds.includes(fund.schemeCode)).slice(0, 8));
-      } catch (err) {
-        console.error('Search failed:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    const debounceTimer = setTimeout(searchFunds, 300);
-    return () => clearTimeout(debounceTimer);
-  }, [searchTerm, excludeIds]);
-
-  const handleSelect = (fund) => {
-    onSelect(fund);
-    setSearchTerm('');
-    setIsOpen(false);
-  };
-
-  return (
-    <div className="relative">
-      <input
-        type="text"
-        placeholder="Search and add funds..."
-        value={searchTerm}
-        onChange={(e) => {
-          setSearchTerm(e.target.value);
-          setIsOpen(true);
-        }}
-        onFocus={() => setIsOpen(true)}
-        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-      />
-      
-      {isOpen && searchTerm.length >= 2 && (
-        <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-          {loading && (
-            <div className="p-3 text-center text-gray-500">Searching...</div>
-          )}
-          
-          {!loading && funds.length > 0 ? (
-            funds.map(fund => (
-              <div
-                key={fund.schemeCode}
-                onClick={() => handleSelect(fund)}
-                className="p-3 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-b-0"
-              >
-                <div className="font-medium text-gray-900 text-sm">{fund.name}</div>
-                <div className="text-xs text-gray-500">{fund.category}</div>
-              </div>
-            ))
-          ) : !loading && searchTerm.length >= 2 ? (
-            <div className="p-3 text-gray-500 text-center">No funds found</div>
-          ) : null}
-        </div>
-      )}
-    </div>
-  );
-};
-
-const MultiSipCalculator = ({ onCalculationComplete }) => {
+const MultiSipCalculator = () => {
   const [selectedFunds, setSelectedFunds] = useState([]);
   const [monthlyAmount, setMonthlyAmount] = useState('10000');
   const [duration, setDuration] = useState('60'); // months
@@ -118,10 +44,10 @@ const MultiSipCalculator = ({ onCalculationComplete }) => {
   const autoBalance = () => {
     if (selectedFunds.length === 0) return;
     
-    const equalAllocation = 100 / selectedFunds.length;
-    setSelectedFunds(selectedFunds.map(fund => ({
+    const share = Math.floor(10000 / selectedFunds.length);
+    setSelectedFunds(selectedFunds.map((fund, i) => ({
       ...fund,
-      allocation: Math.round(equalAllocation * 100) / 100
+      allocation: (share + (i < 10000 % selectedFunds.length ? 1 : 0)) / 100
     })));
   };
 
@@ -132,48 +58,24 @@ const MultiSipCalculator = ({ onCalculationComplete }) => {
     }
 
     const totalAllocation = getTotalAllocation();
-    if (Math.abs(totalAllocation - 100) > 0.01) {
-      alert(`Total allocation must be 100%. Current: ${totalAllocation.toFixed(2)}%`);
+    if (Math.abs(totalAllocation - 100) > 0.000001) {
+      alert(`Total allocation must be 100%. Current allocation is ${totalAllocation.toFixed(2)}%`);
       return;
     }
 
     setLoading(true);
     try {
-      const sipData = {
-        funds: selectedFunds.map(fund => ({
-          schemeCode: fund.schemeCode,
-          allocation: fund.allocation
-        })),
-        monthlyAmount: parseFloat(monthlyAmount),
-        duration: parseInt(duration),
-        startDate
-      };
-
-      const response = await fetch('/api/portfolio/sip-calculator', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(sipData)
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to calculate SIP');
-      }
-
-      const result = await response.json();
-      setResults(result);
-      if (onCalculationComplete) {
-        onCalculationComplete(result);
-      }
+      setResults(null);
+      setResults(await apiService.calculateSip(selectedFunds, Number(monthlyAmount), Number(duration), startDate));
     } catch (error) {
-      console.error('Error calculating SIP:', error);
-      alert('Failed to calculate SIP');
+      alert(error.message);
     } finally {
       setLoading(false);
     }
   };
 
   const totalAllocation = getTotalAllocation();
-  const isValidAllocation = Math.abs(totalAllocation - 100) < 0.01;
+  const isValidAllocation = Math.abs(totalAllocation - 100) < 0.000001;
   const years = parseInt(duration) / 12;
 
   return (
@@ -185,6 +87,7 @@ const MultiSipCalculator = ({ onCalculationComplete }) => {
           Multi-Fund SIP Calculator
         </h2>
 
+        <p className="text-sm text-gray-600 mb-5">Use a completed historical period. Each payment uses the first common NAV on or after its due date. The end value uses the last common NAV before the next monthly payment would be due.</p>
         {/* SIP Parameters */}
         <div className="grid md:grid-cols-3 gap-6 mb-6">
           <div>
@@ -243,7 +146,9 @@ const MultiSipCalculator = ({ onCalculationComplete }) => {
             Add Funds to SIP
           </label>
           <FundSearchDropdown 
-            onSelect={addFund}
+            placeholder="Search and add funds..."
+            value={null}
+            onChange={addFund}
             excludeIds={selectedFunds.map(f => f.schemeCode)}
           />
         </div>
@@ -267,7 +172,7 @@ const MultiSipCalculator = ({ onCalculationComplete }) => {
               {selectedFunds.map((fund) => {
                 const fundAmount = Math.round((parseFloat(monthlyAmount) * fund.allocation) / 100);
                 return (
-                  <div key={fund.schemeCode} className="flex items-center gap-4 p-3 bg-gray-50 rounded-lg">
+                  <div key={fund.schemeCode} className="flex flex-col sm:flex-row sm:items-center gap-4 p-3 bg-gray-50 rounded-lg">
                     <div className="flex-1">
                       <div className="font-medium text-gray-900 text-sm">{fund.name}</div>
                       <div className="text-xs text-gray-500">{fund.category}</div>
@@ -282,12 +187,12 @@ const MultiSipCalculator = ({ onCalculationComplete }) => {
                         className="w-20 px-2 py-1 border border-gray-300 rounded text-center"
                         min="0"
                         max="100"
-                        step="0.1"
+                        step="0.01"
                       />
                       <span className="text-sm text-gray-500">%</span>
                       
                       <div className="text-sm text-gray-600 w-20 text-right">
-                        ₹{fundAmount.toLocaleString()}
+                        ₹{fundAmount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                       </div>
                       
                       <button
@@ -345,31 +250,31 @@ const MultiSipCalculator = ({ onCalculationComplete }) => {
       {results && (
         <div className="space-y-6">
           {/* Summary Cards */}
-          <div className="grid md:grid-cols-4 gap-4">
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white rounded-xl shadow-lg p-6">
               <h3 className="text-sm font-medium text-gray-500 mb-2">Total Invested</h3>
               <div className="text-2xl font-bold text-blue-600">
-                ₹{results.summary.totalInvested.toLocaleString()}
+                ₹{results.summary.totalInvested.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
               </div>
               <div className="text-sm text-gray-500">
-                ₹{monthlyAmount}/month × {duration} months
+                ₹{results.summary.amount}/month × {results.summary.months} months
               </div>
             </div>
 
             <div className="bg-white rounded-xl shadow-lg p-6">
-              <h3 className="text-sm font-medium text-gray-500 mb-2">Current Value</h3>
+              <h3 className="text-sm font-medium text-gray-500 mb-2">End value</h3>
               <div className="text-2xl font-bold text-green-600">
-                ₹{results.summary.currentValue.toLocaleString()}
+                ₹{results.summary.currentValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
               </div>
               <div className="text-sm text-gray-500">
-                Portfolio value today
+                On {results.summary.asOf}
               </div>
             </div>
 
             <div className="bg-white rounded-xl shadow-lg p-6">
-              <h3 className="text-sm font-medium text-gray-500 mb-2">Total Gains</h3>
+              <h3 className="text-sm font-medium text-gray-500 mb-2">Gain or loss</h3>
               <div className={`text-2xl font-bold ${results.summary.absoluteReturn >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                ₹{Math.abs(results.summary.absoluteReturn).toLocaleString()}
+                ₹{results.summary.absoluteReturn.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
               </div>
               <div className={`text-sm ${results.summary.returnPercentage >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                 {results.summary.returnPercentage >= 0 ? '+' : '-'}{Math.abs(results.summary.returnPercentage).toFixed(2)}%
@@ -377,12 +282,12 @@ const MultiSipCalculator = ({ onCalculationComplete }) => {
             </div>
 
             <div className="bg-white rounded-xl shadow-lg p-6">
-              <h3 className="text-sm font-medium text-gray-500 mb-2">Annualized Return</h3>
+              <h3 className="text-sm font-medium text-gray-500 mb-2">Payments</h3>
               <div className="text-2xl font-bold text-purple-600">
-                {results.summary.annualizedReturn.toFixed(2)}%
+                {results.summary.months}
               </div>
               <div className="text-sm text-gray-500">
-                CAGR
+                Monthly contributions
               </div>
             </div>
           </div>
@@ -390,7 +295,16 @@ const MultiSipCalculator = ({ onCalculationComplete }) => {
           {/* Fund-wise Breakdown */}
           <div className="bg-white rounded-xl shadow-lg p-6">
             <h3 className="text-xl font-semibold text-gray-900 mb-4">Fund-wise Performance</h3>
-            <div className="overflow-x-auto">
+            <div className="grid gap-3 md:hidden">
+              {results.funds.map(fund => (
+                <div key={fund.schemeCode} className="border rounded-lg p-3 text-sm">
+                  <p className="font-medium">{fund.name}</p>
+                  <p className="text-gray-600 mt-2">{fund.allocation}% · ₹{Math.round(fund.monthlyAmount).toLocaleString('en-IN')} per month</p>
+                  <p className="mt-1">₹{Math.round(fund.totalInvested).toLocaleString('en-IN')} → ₹{Math.round(fund.currentValue).toLocaleString('en-IN')} ({fund.returnPercentage.toFixed(2)}%)</p>
+                </div>
+              ))}
+            </div>
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-gray-200">
@@ -398,7 +312,7 @@ const MultiSipCalculator = ({ onCalculationComplete }) => {
                     <th className="text-right py-2">Allocation</th>
                     <th className="text-right py-2">Monthly SIP</th>
                     <th className="text-right py-2">Invested</th>
-                    <th className="text-right py-2">Current Value</th>
+                    <th className="text-right py-2">End value</th>
                     <th className="text-right py-2">Returns</th>
                   </tr>
                 </thead>
@@ -410,11 +324,11 @@ const MultiSipCalculator = ({ onCalculationComplete }) => {
                         <div className="text-gray-500 text-xs">{fund.category}</div>
                       </td>
                       <td className="text-right py-3">{fund.allocation}%</td>
-                      <td className="text-right py-3">₹{fund.monthlyAmount.toLocaleString()}</td>
-                      <td className="text-right py-3">₹{fund.totalInvested.toLocaleString()}</td>
-                      <td className="text-right py-3">₹{fund.currentValue.toLocaleString()}</td>
-                      <td className={`text-right py-3 ${fund.annualizedReturn >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                        {fund.annualizedReturn.toFixed(2)}%
+                      <td className="text-right py-3">₹{fund.monthlyAmount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</td>
+                      <td className="text-right py-3">₹{fund.totalInvested.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</td>
+                      <td className="text-right py-3">₹{fund.currentValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</td>
+                      <td className={`text-right py-3 ${fund.returnPercentage >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        {fund.returnPercentage.toFixed(2)}%
                       </td>
                     </tr>
                   ))}
@@ -426,7 +340,7 @@ const MultiSipCalculator = ({ onCalculationComplete }) => {
           {/* Growth Chart */}
           {results.chartData && results.chartData.length > 0 && (
             <div className="bg-white rounded-xl shadow-lg p-6">
-              <h3 className="text-xl font-semibold text-gray-900 mb-4">Portfolio Growth Over Time</h3>
+              <h3 className="text-xl font-semibold text-gray-900 mb-4">Portfolio value on payment dates</h3>
               <div className="h-80">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={results.chartData}>
@@ -434,7 +348,7 @@ const MultiSipCalculator = ({ onCalculationComplete }) => {
                     <XAxis dataKey="date" />
                     <YAxis tickFormatter={(value) => `₹${(value/1000).toFixed(0)}K`} />
                     <Tooltip 
-                      formatter={(value) => [`₹${value.toLocaleString()}`, 'Portfolio Value']}
+                      formatter={(value) => [`₹${value.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, 'Portfolio Value']}
                       labelFormatter={(label) => `Month: ${label}`}
                     />
                     <Area 
@@ -451,20 +365,6 @@ const MultiSipCalculator = ({ onCalculationComplete }) => {
             </div>
           )}
 
-          {/* Recommendations */}
-          {results.recommendations && results.recommendations.length > 0 && (
-            <div className="bg-white rounded-xl shadow-lg p-6">
-              <h3 className="text-xl font-semibold text-gray-900 mb-4">Recommendations</h3>
-              <ul className="space-y-2">
-                {results.recommendations.map((rec, index) => (
-                  <li key={index} className="flex items-start gap-2">
-                    <TrendingUp className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
-                    <span className="text-gray-700">{rec}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
         </div>
       )}
     </div>

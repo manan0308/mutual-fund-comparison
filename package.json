@@ -1,0 +1,10 @@
+{
+  "name": "mutual-fund-comparison",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "npm --prefix frontend run build",
+    "start": "node server.cjs",
+    "test": "node --test tests/*.test.cjs && npm --prefix frontend test -- --watchAll=false --runInBand"
+  }
+}

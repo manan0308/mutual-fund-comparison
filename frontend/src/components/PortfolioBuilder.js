@@ -1,84 +1,10 @@
 import React, { useState } from 'react';
-import { Plus, Trash2, PieChart, TrendingUp, AlertTriangle, CheckCircle } from 'lucide-react';
+import FundSearchDropdown from './FundSearchDropdown';
+import { Trash2, PieChart, Download } from 'lucide-react';
 import { PieChart as RechartsPieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
-import { apiService } from '../services/api';
 import { getDefaultBenchmarkIndex } from '../utils/formDefaults';
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82CA9D', '#FFC658', '#FF7C7C'];
-
-const FundSearchDropdown = ({ onSelect, excludeIds = [] }) => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [funds, setFunds] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [isOpen, setIsOpen] = useState(false);
-
-  React.useEffect(() => {
-    const searchFunds = async () => {
-      if (searchTerm.length < 2) {
-        setFunds([]);
-        return;
-      }
-      
-      setLoading(true);
-      try {
-        const results = await apiService.searchFunds(searchTerm);
-        setFunds(results.filter(fund => !excludeIds.includes(fund.schemeCode)).slice(0, 8));
-      } catch (err) {
-        console.error('Search failed:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    const debounceTimer = setTimeout(searchFunds, 300);
-    return () => clearTimeout(debounceTimer);
-  }, [searchTerm, excludeIds]);
-
-  const handleSelect = (fund) => {
-    onSelect(fund);
-    setSearchTerm('');
-    setIsOpen(false);
-  };
-
-  return (
-    <div className="relative">
-      <input
-        type="text"
-        placeholder="Search and add funds..."
-        value={searchTerm}
-        onChange={(e) => {
-          setSearchTerm(e.target.value);
-          setIsOpen(true);
-        }}
-        onFocus={() => setIsOpen(true)}
-        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-      />
-      
-      {isOpen && searchTerm.length >= 2 && (
-        <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-          {loading && (
-            <div className="p-3 text-center text-gray-500">Searching...</div>
-          )}
-          
-          {!loading && funds.length > 0 ? (
-            funds.map(fund => (
-              <div
-                key={fund.schemeCode}
-                onClick={() => handleSelect(fund)}
-                className="p-3 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-b-0"
-              >
-                <div className="font-medium text-gray-900 text-sm">{fund.name}</div>
-                <div className="text-xs text-gray-500">{fund.category}</div>
-              </div>
-            ))
-          ) : !loading && searchTerm.length >= 2 ? (
-            <div className="p-3 text-gray-500 text-center">No funds found</div>
-          ) : null}
-        </div>
-      )}
-    </div>
-  );
-};
 
 const PortfolioBuilder = ({ onPortfolioCreate }) => {
   const [portfolioName, setPortfolioName] = useState('');
@@ -153,6 +79,10 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
         alert(`Please enter a valid amount for ${fund.name}`);
         return;
       }
+      if (fund.investmentType === 'sip' && (!Number.isInteger(Number(fund.sipDuration)) || fund.sipDuration < 12 || fund.sipDuration > 600)) {
+        alert('SIP duration must be 12 to 600 whole months.');
+        return;
+      }
       if (!fund.startDate) {
         alert(`Please enter a start date for ${fund.name}`);
         return;
@@ -175,9 +105,15 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
         benchmarkIndex
       };
 
-      // Create portfolio using real API
-      const result = await apiService.createPortfolio(portfolioData);
-      onPortfolioCreate(result);
+      const blob = new Blob([JSON.stringify(portfolioData, null, 2)], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'portfolio.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      onPortfolioCreate({ portfolio: { ...portfolioData,
+        totalMonthlyInvestment: getTotalMonthlyInvestment(),
+        totalLumpSumInvestment: getTotalLumpSumInvestment() } });
     } catch (error) {
       console.error('Error creating portfolio:', error);
       alert('Failed to create portfolio');
@@ -205,8 +141,8 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
   const chartData = selectedFunds
     .filter(fund => fund.amount > 0)
     .map(fund => ({
-      name: fund.name.substring(0, 30) + '...',
-      value: parseFloat(fund.amount) || 0,
+      name: fund.name,
+      value: (parseFloat(fund.amount) || 0) * (fund.investmentType === 'sip' ? Number(fund.sipDuration) : 1),
       category: fund.category,
       type: fund.investmentType
     }));
@@ -223,7 +159,7 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
         <div className="grid md:grid-cols-2 gap-6 mb-6">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Portfolio Name
+              Portfolio name
             </label>
             <input
               type="text"
@@ -236,7 +172,7 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Benchmark Index
+              Benchmark to record in the plan
             </label>
             <select
               value={benchmarkIndex}
@@ -258,7 +194,9 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
             Add Funds to Portfolio
           </label>
           <FundSearchDropdown 
-            onSelect={addFund}
+            placeholder="Search and add funds..."
+            value={null}
+            onChange={addFund}
             excludeIds={selectedFunds.map(f => f.schemeCode)}
           />
         </div>
@@ -415,7 +353,7 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
       {/* Portfolio Visualization */}
       {chartData.length > 0 && (
         <div className="bg-white rounded-xl shadow-lg p-6">
-          <h3 className="text-xl font-semibold text-gray-900 mb-4">Investment Distribution</h3>
+          <h3 className="text-xl font-semibold text-gray-900 mb-4">Planned contributions over the full term</h3>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <RechartsPieChart>
@@ -467,13 +405,13 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
             {loading ? (
               <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white mr-3"></div>
             ) : (
-              <TrendingUp className="mr-3 h-6 w-6" />
+              <Download className="mr-3 h-6 w-6" />
             )}
-            {loading ? 'Creating Portfolio...' : 'Create & Analyze Portfolio'}
+            {loading ? 'Preparing file...' : 'Download portfolio plan'}
           </button>
           
           <div className="mt-3 text-center text-sm text-gray-500">
-            Portfolio will be created with {selectedFunds.length} fund{selectedFunds.length > 1 ? 's' : ''}
+            Download a JSON file with {selectedFunds.length} fund{selectedFunds.length > 1 ? 's' : ''}
           </div>
         </div>
       )}

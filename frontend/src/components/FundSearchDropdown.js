@@ -2,10 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Search } from 'lucide-react';
 import { apiService } from '../services/api';
 
-const FundSearchDropdown = ({ value, onChange, placeholder, excludeId = null, className = '' }) => {
+const FundSearchDropdown = ({ value, onChange, placeholder, excludeId = null, excludeIds = [], className = '' }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [funds, setFunds] = useState([]);
+  const [matches, setFunds] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const dropdownRef = useRef(null);
@@ -24,36 +24,29 @@ const FundSearchDropdown = ({ value, onChange, placeholder, excludeId = null, cl
 
   // Search funds with debouncing
   useEffect(() => {
-    const searchFunds = async () => {
-      if (searchTerm.length < 2) {
-        try {
-          const initialFunds = await apiService.searchFunds('', 8);
-          setFunds(initialFunds.filter(fund => fund.id !== excludeId));
-          setError(null);
-        } catch (err) {
-          setError('Failed to load funds');
-          setFunds([]);
-        }
-        return;
-      }
-      
+    let cancelled = false;
+    setError(null);
+    setFunds([]);
+    setLoading(false);
+    if (searchTerm.trim().length < 2) return;
+    const timer = setTimeout(async () => {
       setLoading(true);
-      setError(null);
-      
       try {
-        const results = await apiService.searchFunds(searchTerm, 10);
-        setFunds(results.filter(fund => fund.id !== excludeId));
+        const results = await apiService.searchFunds(searchTerm.trim(), 25);
+        if (!cancelled) setFunds(results);
       } catch (err) {
-        setError('Search failed. Please try again.');
-        setFunds([]);
+        if (!cancelled) setError('Search failed. Try another name or a six-digit scheme code.');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
     };
+  }, [searchTerm]);
 
-    const debounceTimer = setTimeout(searchFunds, 300);
-    return () => clearTimeout(debounceTimer);
-  }, [searchTerm, excludeId]);
+  const funds = matches.filter(fund => fund.id !== excludeId && !excludeIds.includes(fund.id));
 
   const handleFundSelect = (fund) => {
     setIsOpen(false);
@@ -90,6 +83,7 @@ const FundSearchDropdown = ({ value, onChange, placeholder, excludeId = null, cl
         <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400 z-10" />
         <input
           type="text"
+          aria-label={placeholder}
           placeholder={placeholder}
           value={displayValue}
           onChange={handleInputChange}
@@ -99,11 +93,12 @@ const FundSearchDropdown = ({ value, onChange, placeholder, excludeId = null, cl
         />
         {value && (
           <button
+            aria-label="Clear fund"
             onClick={handleClearSelection}
             className="absolute right-3 top-3 h-4 w-4 text-gray-400 hover:text-gray-600 transition-colors"
             type="button"
           >
-            ×
+            Ã—
           </button>
         )}
       </div>
@@ -129,10 +124,10 @@ const FundSearchDropdown = ({ value, onChange, placeholder, excludeId = null, cl
                 {funds.length} fund{funds.length !== 1 ? 's' : ''} found
               </div>
               {funds.map(fund => (
-                <div
+                <button type="button"
                   key={fund.id}
                   onClick={() => handleFundSelect(fund)}
-                  className="p-3 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-b-0 transition-colors"
+                  className="block w-full text-left p-3 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-b-0 transition-colors"
                 >
                   <div className="font-medium text-gray-900 text-sm line-clamp-2">
                     {fund.name}
@@ -142,13 +137,13 @@ const FundSearchDropdown = ({ value, onChange, placeholder, excludeId = null, cl
                       {fund.category}
                     </span>
                     {fund.nav && (
-                      <span className="font-medium">NAV: ¹{fund.nav}</span>
+                      <span className="font-medium">NAV: â‚¹{fund.nav}</span>
                     )}
                   </div>
                   <div className="text-xs text-gray-400 mt-1">
                     Code: {fund.schemeCode}
                   </div>
-                </div>
+                </button>
               ))}
             </>
           ) : !loading && !error ? (

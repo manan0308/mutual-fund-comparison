@@ -1,4 +1,6 @@
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:3001/api';
+import { compareFunds, simulateSip } from './history';
+
+const API_BASE_URL = process.env.REACT_APP_API_URL || './api';
 
 class ApiService {
   constructor() {
@@ -6,29 +8,18 @@ class ApiService {
     this.timeout = parseInt(process.env.REACT_APP_API_TIMEOUT) || 30000;
   }
 
-  async makeRequest(endpoint, options = {}) {
-    const url = `${this.baseURL}${endpoint}`;
-    const config = {
-      timeout: this.timeout,
-      headers: {
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
-      ...options,
-    };
-
+  async makeRequest(endpoint) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeout);
     try {
-      const response = await fetch(url, config);
-      
+      const response = await fetch(this.baseURL + endpoint, { signal: controller.signal });
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || `HTTP ${response.status}: ${response.statusText}`);
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.error || 'Market data unavailable. Please try again.');
       }
-      
       return await response.json();
-    } catch (error) {
-      console.error(`API Error [${endpoint}]:`, error);
-      throw error;
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -44,108 +35,23 @@ class ApiService {
     return response.data || response;
   }
 
-  async getFundDetails(schemeCode) {
-    const response = await this.makeRequest(`/funds/${schemeCode}`);
-    return response;
+  getFundNav(code) {
+    return this.makeRequest('/funds/' + code + '/nav');
   }
 
-  async getFundNav(schemeCode, fromDate, toDate) {
-    const params = new URLSearchParams();
-    if (fromDate) params.append('from', fromDate);
-    if (toDate) params.append('to', toDate);
-    
-    const queryString = params.toString();
-    const endpoint = `/funds/${schemeCode}/nav${queryString ? `?${queryString}` : ''}`;
-    
-    const response = await this.makeRequest(endpoint);
-    return response;
+  async compareFundsWithIndex(params) {
+    const [left, right, index] = await Promise.all([
+      this.getFundNav(params.currentFundCode),
+      this.getFundNav(params.comparisonFundCode),
+      this.makeRequest('/indices/' + params.benchmarkIndex + '/history').catch(() => null)
+    ]);
+    return compareFunds(left, right, index?.data, params);
   }
 
-  async comparePortfolios(comparisonData) {
-    const response = await this.makeRequest('/compare', {
-      method: 'POST',
-      body: JSON.stringify(comparisonData),
-    });
-    return response;
+  async calculateSip(funds, amount, months, start) {
+    const history = await Promise.all(funds.map(fund => this.getFundNav(fund.schemeCode)));
+    return simulateSip(funds, history, amount, months, start);
   }
-
-  async compareFundsWithIndex(comparisonData) {
-    // Enhanced comparison that includes benchmark index
-    const enhancedData = {
-      ...comparisonData,
-      benchmarkIndex: comparisonData.benchmarkIndex || 'nifty50'
-    };
-    
-    const response = await this.makeRequest('/compare', {
-      method: 'POST',
-      body: JSON.stringify(enhancedData),
-    });
-    return response;
-  }
-
-  async healthCheck() {
-    const response = await fetch(`${this.baseURL.replace('/api', '')}/health`);
-    return await response.json();
-  }
-
-  // Index Data API methods
-  async getIndexQuote(indexKey) {
-    const response = await this.makeRequest(`/indices/${indexKey}/quote`);
-    return response.data;
-  }
-
-  async getIndexHistory(indexKey, period = '1y') {
-    const response = await this.makeRequest(`/indices/${indexKey}/history?period=${period}`);
-    return response.data;
-  }
-
-  async getAllIndexQuotes() {
-    const response = await this.makeRequest('/indices/quotes');
-    return response.data;
-  }
-
-  async getAvailableIndices() {
-    const response = await this.makeRequest('/indices');
-    return response.data;
-  }
-
-  async compareWithIndex(comparisonData) {
-    const response = await this.makeRequest('/indices/compare', {
-      method: 'POST',
-      body: JSON.stringify(comparisonData),
-    });
-    return response.data;
-  }
-
-  async checkIndexHealth() {
-    const response = await this.makeRequest('/indices/health');
-    return response;
-  }
-
-  // Portfolio API methods
-  async createPortfolio(portfolioData) {
-    const response = await this.makeRequest('/portfolio/create', {
-      method: 'POST',
-      body: JSON.stringify(portfolioData),
-    });
-    return response;
-  }
-
-  async getPortfolio(portfolioId) {
-    const response = await this.makeRequest(`/portfolio/${portfolioId}`);
-    return response;
-  }
-
-  async getUserPortfolios(userId = 'anonymous') {
-    const response = await this.makeRequest(`/portfolio/user/${userId}`);
-    return response;
-  }
-
-  async getPortfolioAnalysis(portfolioId) {
-    const response = await this.makeRequest(`/portfolio/${portfolioId}/analysis`);
-    return response;
-  }
-
 }
 
 // Export singleton instance

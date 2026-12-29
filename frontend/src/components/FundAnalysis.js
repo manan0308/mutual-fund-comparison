@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Calendar, DollarSign, BarChart3, Target, AlertCircle, TrendingUp, Activity } from 'lucide-react';
+import { Calendar, IndianRupee, BarChart3, Target, AlertCircle, TrendingUp, Activity } from 'lucide-react';
 import FundSearchDropdown from './FundSearchDropdown';
 import { apiService } from '../services/api';
 import { 
@@ -29,9 +29,6 @@ const FundAnalysis = () => {
   const availableIndices = {
     nifty50: { name: 'Nifty 50', description: 'Top 50 companies by market cap' },
     sensex: { name: 'Sensex', description: 'BSE 30 stock index' },
-    nifty500: { name: 'Nifty 500', description: 'Top 500 companies' },
-    niftymidcap: { name: 'Nifty Midcap 50', description: 'Mid-cap companies' },
-    niftysmallcap: { name: 'Nifty Smallcap 50', description: 'Small-cap companies' },
     niftybank: { name: 'Nifty Bank', description: 'Banking sector index' },
     niftyit: { name: 'Nifty IT', description: 'IT sector index' }
   };
@@ -46,6 +43,10 @@ const FundAnalysis = () => {
       return false;
     }
 
+    if (selectedFund1.id === selectedFund2.id) {
+      setError('Choose two different schemes.');
+      return false;
+    }
     if (investmentType === 'sip') {
       const amount = parseFloat(sipAmount);
       if (!amount || amount < 500) {
@@ -75,9 +76,28 @@ const FundAnalysis = () => {
     return true;
   };
 
+  const loadExample = async () => {
+    setLoading(true);
+    setError(null);
+    setResults(null);
+    try {
+      const [[direct], [regular]] = await Promise.all([
+        apiService.searchFunds('122639'), apiService.searchFunds('122640')
+      ]);
+      if (!direct || !regular) throw new Error('Example unavailable. Search for two schemes instead.');
+      setSelectedFund1(direct);
+      setSelectedFund2(regular);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleAnalyze = async () => {
     if (!validateForm()) return;
 
+    setResults(null);
     setLoading(true);
     setError(null);
 
@@ -89,35 +109,19 @@ const FundAnalysis = () => {
         investmentType,
         amount: investmentType === 'sip' ? parseFloat(sipAmount) : parseFloat(lumpAmount),
         startDate: investmentType === 'sip' ? startDate : lumpDate,
-        endDate: investmentType === 'sip' ? endDate : lumpDate,
+        endDate,
         benchmarkIndex
       };
 
       const response = await apiService.compareFundsWithIndex(comparisonParams);
       
-      // Get additional fund details
-      const [fund1Details, fund2Details, indexQuote] = await Promise.all([
-        apiService.getFundDetails(selectedFund1.schemeCode).catch(() => null),
-        apiService.getFundDetails(selectedFund2.schemeCode).catch(() => null),
-        apiService.getIndexQuote(benchmarkIndex).catch(() => null)
-      ]);
-
       setResults({
-        fund1: response.current,
-        fund2: response.comparison,
-        index: response.index,
-        fund1Details,
-        fund2Details,
-        indexQuote,
+        fund1: response.current, fund2: response.comparison, index: response.index,
+        benchmark: availableIndices[benchmarkIndex].name,
+        metadata: response.metadata,
         comparison: {
-          fund1VsFund2: ((response.current.value - response.comparison.value) / response.comparison.value * 100),
-          fund1VsIndex: response.index ? 
-            ((response.current.value - response.index.currentValue) / response.index.currentValue * 100) : 0,
-          fund2VsIndex: response.index ? 
-            ((response.comparison.value - response.index.currentValue) / response.index.currentValue * 100) : 0,
           bestPerformer: getBestPerformer(response.current.value, response.comparison.value, response.index?.currentValue)
-        },
-        metadata: response.metadata
+        }
       });
 
     } catch (err) {
@@ -140,6 +144,7 @@ const FundAnalysis = () => {
   };
 
   const getBestPerformer = (fund1Value, fund2Value, indexValue) => {
+    if (Math.abs(fund1Value - fund2Value) < 0.5 && (!indexValue || indexValue < fund1Value)) return null;
     if (!indexValue) {
       return fund1Value > fund2Value ? 'fund1' : 'fund2';
     }
@@ -161,13 +166,18 @@ const FundAnalysis = () => {
       <div className="bg-white rounded-xl shadow-lg p-6">
         <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center">
           <Target className="mr-2 h-6 w-6 text-blue-600" />
-          3-Way Fund Comparison (Fund 1 vs Fund 2 vs Index)
+          Compare two funds
         </h2>
         
-        <p className="text-gray-600 mb-6">
-          Compare two mutual funds against each other and a benchmark index. Get comprehensive 
-          insights to make informed investment decisions with 3-way performance analysis.
+        <p className="text-gray-600 mb-3">
+          Search by fund name or six-digit scheme code. To compare direct and regular plans, select the growth option of each.
+          Values exclude taxes, exit loads and cash payouts. The optional index uses prices without dividends.
         </p>
+
+        <button type="button" disabled={loading} onClick={loadExample}
+          className="text-blue-700 underline underline-offset-4 mb-6 text-sm font-medium">
+          Load a direct vs regular example
+        </button>
 
         {/* Fund Selection */}
         <div className="grid md:grid-cols-3 gap-6 mb-6">
@@ -190,12 +200,13 @@ const FundAnalysis = () => {
               value={selectedFund2}
               onChange={setSelectedFund2}
               placeholder="Search for Fund 2..."
+              excludeId={selectedFund1?.id}
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Benchmark Index *
+              Benchmark index
             </label>
             <select
               value={benchmarkIndex}
@@ -204,7 +215,7 @@ const FundAnalysis = () => {
             >
               {Object.entries(availableIndices).map(([key, index]) => (
                 <option key={key} value={key}>
-                  {index.name} - {index.description}
+                  {index.name}
                 </option>
               ))}
             </select>
@@ -226,7 +237,7 @@ const FundAnalysis = () => {
             >
               <Calendar className="h-6 w-6 mx-auto mb-2" />
               <div className="font-medium">SIP (Monthly)</div>
-              <div className="text-sm text-gray-500">Systematic Investment Plan</div>
+              <div className="hidden md:block text-sm text-gray-500">Systematic Investment Plan</div>
             </button>
             
             <button
@@ -238,9 +249,9 @@ const FundAnalysis = () => {
                   : 'border-gray-200 hover:border-gray-300'
               }`}
             >
-              <DollarSign className="h-6 w-6 mx-auto mb-2" />
+              <IndianRupee className="h-6 w-6 mx-auto mb-2" />
               <div className="font-medium">Lump Sum</div>
-              <div className="text-sm text-gray-500">One-time Investment</div>
+              <div className="hidden md:block text-sm text-gray-500">One-time Investment</div>
             </button>
           </div>
         </div>
@@ -288,7 +299,7 @@ const FundAnalysis = () => {
             </div>
           </div>
         ) : (
-          <div className="grid md:grid-cols-2 gap-4 mb-6">
+          <div className="grid md:grid-cols-3 gap-4 mb-6">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Investment Amount *
@@ -315,6 +326,11 @@ const FundAnalysis = () => {
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                 max={new Date().toISOString().split('T')[0]}
               />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">End Date *</label>
+              <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg" max={getDefaultEndDate()} />
             </div>
           </div>
         )}
@@ -343,7 +359,7 @@ const FundAnalysis = () => {
           ) : (
             <>
               <BarChart3 className="mr-2 h-5 w-5" />
-              Compare Funds vs Index (3-Way)
+              Compare funds
             </>
           )}
         </button>
@@ -352,6 +368,21 @@ const FundAnalysis = () => {
       {/* Results Display */}
       {results && (
         <div className="space-y-6">
+          <div className="bg-indigo-900 text-white rounded-xl p-6" aria-live="polite">
+            <h3 className="text-sm font-medium text-indigo-100">Difference at {results.metadata.asOf}</h3>
+            <p className="text-3xl font-semibold mt-2">
+              {formatCurrency(Math.abs(results.fund2.value - results.fund1.value))}
+              {Math.round(results.fund2.value - results.fund1.value) === 0 ? ' difference' :
+                results.fund2.value > results.fund1.value ? ' more with Fund 2' : ' more with Fund 1'}
+            </p>
+            <p className="text-sm text-indigo-100 mt-3">
+              {results.metadata.payments} payment{results.metadata.payments > 1 ? 's' : ''} from {results.metadata.firstPurchase}.
+              Purchases use the next common NAV on or after each due date. Both funds use the same valuation date.
+            </p>
+            {!results.index && <p className="mt-2 text-sm text-indigo-100">
+              {results.benchmark} prices were unavailable for one or more dates, so this comparison covers the funds only.
+            </p>}
+          </div>
           {/* Performance Comparison */}
           <div className="bg-white rounded-xl shadow-lg p-6">
             <h3 className="text-xl font-semibold text-gray-900 mb-6 flex items-center">
@@ -359,12 +390,12 @@ const FundAnalysis = () => {
               Performance Comparison
             </h3>
 
-            <div className="grid md:grid-cols-3 gap-6">
+            <div className={`grid gap-6 ${results.index ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
               {/* Fund 1 Performance */}
               <div className="p-4 bg-blue-50 rounded-lg">
                 <h4 className="font-semibold text-blue-900 mb-3 flex items-center">
                   <Target className="mr-2 h-4 w-4" />
-                  Fund 1: {selectedFund1.name}
+                  Fund 1: {results.fund1.fund}
                 </h4>
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
@@ -372,7 +403,7 @@ const FundAnalysis = () => {
                     <span className="font-medium">{formatCurrency(results.fund1.invested)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-blue-700">Current Value:</span>
+                    <span className="text-blue-700">End value:</span>
                     <span className="font-medium">{formatCurrency(results.fund1.value)}</span>
                   </div>
                   <div className="flex justify-between">
@@ -399,7 +430,7 @@ const FundAnalysis = () => {
               <div className="p-4 bg-purple-50 rounded-lg">
                 <h4 className="font-semibold text-purple-900 mb-3 flex items-center">
                   <Target className="mr-2 h-4 w-4" />
-                  Fund 2: {selectedFund2.name}
+                  Fund 2: {results.fund2.fund}
                 </h4>
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
@@ -407,7 +438,7 @@ const FundAnalysis = () => {
                     <span className="font-medium">{formatCurrency(results.fund2.invested)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-purple-700">Current Value:</span>
+                    <span className="text-purple-700">End value:</span>
                     <span className="font-medium">{formatCurrency(results.fund2.value)}</span>
                   </div>
                   <div className="flex justify-between">
@@ -435,7 +466,7 @@ const FundAnalysis = () => {
                 <div className="p-4 bg-gray-50 rounded-lg">
                   <h4 className="font-semibold text-gray-900 mb-3 flex items-center">
                     <Activity className="mr-2 h-4 w-4" />
-                    {availableIndices[benchmarkIndex].name}
+                    {results.benchmark}
                   </h4>
                   <div className="space-y-2 text-sm">
                     <div className="flex justify-between">
@@ -443,7 +474,7 @@ const FundAnalysis = () => {
                       <span className="font-medium">{formatCurrency(results.index.invested)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-gray-700">Current Value:</span>
+                      <span className="text-gray-700">End value:</span>
                       <span className="font-medium">{formatCurrency(results.index.currentValue)}</span>
                     </div>
                     <div className="flex justify-between">
@@ -469,48 +500,6 @@ const FundAnalysis = () => {
             </div>
           </div>
 
-          {/* Analysis Summary */}
-          {results.index && (
-            <div className="bg-white rounded-xl shadow-lg p-6">
-              <h3 className="text-xl font-semibold text-gray-900 mb-4">Analysis Summary</h3>
-              
-              <div className="grid md:grid-cols-2 gap-6">
-                <div className="p-4 bg-gradient-to-r from-blue-50 to-green-50 rounded-lg">
-                  <h4 className="font-semibold mb-2">Fund vs Index Performance</h4>
-                  <p className="text-sm text-gray-700 mb-2">
-                    Your selected fund {results.comparison.betterChoice === 'fund' ? 'outperformed' : 'underperformed'} 
-                    the {availableIndices[benchmarkIndex].name} by{' '}
-                    <span className={`font-medium ${results.comparison.outperformance > 0 ? 'text-green-600' : 'text-red-600'}`}>
-                      {formatPercentage(Math.abs(results.comparison.outperformance))}
-                    </span>
-                  </p>
-                  
-                  <div className="text-xs text-gray-600">
-                    {results.comparison.betterChoice === 'fund' ? (
-                      <div className="p-2 bg-green-100 rounded text-green-800">
-                        ✅ The mutual fund provided better returns than the index
-                      </div>
-                    ) : (
-                      <div className="p-2 bg-yellow-100 rounded text-yellow-800">
-                        ⚠️ Index investment would have been more profitable
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="p-4 bg-gray-50 rounded-lg">
-                  <h4 className="font-semibold mb-2">Investment Summary</h4>
-                  <div className="text-sm space-y-1">
-                    <div>Investment Type: <span className="font-medium">{investmentType === 'sip' ? 'SIP' : 'Lump Sum'}</span></div>
-                    <div>Time Period: <span className="font-medium">
-                      {investmentType === 'sip' ? `${startDate} to ${endDate}` : lumpDate}
-                    </span></div>
-                    <div>Benchmark: <span className="font-medium">{availableIndices[benchmarkIndex].name}</span></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       )}
     </div>
