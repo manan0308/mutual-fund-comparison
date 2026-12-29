@@ -1,11 +1,11 @@
 import { compareFunds, simulateSip } from './history';
 
-const API_BASE_URL = process.env.REACT_APP_API_URL || './api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || './api';
 
 class ApiService {
   constructor() {
     this.baseURL = API_BASE_URL;
-    this.timeout = parseInt(process.env.REACT_APP_API_TIMEOUT) || 30000;
+    this.timeout = parseInt(import.meta.env.VITE_API_TIMEOUT) || 30000;
   }
 
   async makeRequest(endpoint) {

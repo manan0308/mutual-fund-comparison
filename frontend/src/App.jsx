@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import { Calculator, CheckCircle, Target, Briefcase } from 'lucide-react';
-import PortfolioBuilder from './components/PortfolioBuilder';
-import MultiSipCalculator from './components/MultiSipCalculator';
 import FundAnalysis from './components/FundAnalysis';
+
+// Keep the charting library out of the initial fund comparison download.
+const PortfolioBuilder = lazy(() => import('./components/PortfolioBuilder'));
+const MultiSipCalculator = lazy(() => import('./components/MultiSipCalculator'));
 
 const App = () => {
   const [activeTab, setActiveTab] = useState('fund-analysis'); // fund-analysis, portfolio, multisip
@@ -17,27 +19,28 @@ const App = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-      <div className="container mx-auto px-4 py-8 max-w-6xl">
+      <div className="calculator mx-auto px-3 py-5 sm:px-6 sm:py-8 max-w-6xl">
         {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
+        <header className="text-center mb-5 md:mb-8">
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-gray-900 mb-2">
             Mutual Fund Regret Calculator
           </h1>
-          <p className="text-base md:text-xl text-gray-600">
+          <p className="text-sm sm:text-base md:text-xl text-gray-600">
             What would the same money have been worth in a different fund?
           </p>
-        </div>
+        </header>
 
-        {/* Enhanced Tab Navigation */}
-        <div className="mb-8">
-          <div className="bg-white rounded-xl shadow-lg p-2 max-w-4xl mx-auto">
-            <div className="grid grid-cols-3 gap-2">
+        {/* Calculator modes */}
+        <div className="mb-4 sm:mb-8">
+          <div className="bg-white rounded-xl shadow-sm border border-blue-100 p-1.5 max-w-4xl mx-auto">
+            <div role="group" aria-label="Calculator mode" className="mode-switch grid grid-cols-3 gap-1.5">
               <button
+                aria-pressed={activeTab === 'fund-analysis'}
                 onClick={() => handleTabChange('fund-analysis')}
-                className={`p-2 text-xs md:p-4 md:text-base rounded-lg font-medium transition-all duration-200 flex flex-col items-center space-y-2 ${
-                  activeTab === 'fund-analysis' 
-                    ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-lg transform scale-105' 
-                    : 'text-gray-600 hover:bg-blue-50 hover:text-blue-700 hover:scale-102'
+                className={`px-1 py-2 text-xs sm:text-sm md:p-3 md:text-base rounded-lg font-medium transition-colors flex flex-col items-center space-y-1 ${
+                  activeTab === 'fund-analysis'
+                    ? 'bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-sm'
+                    : 'text-gray-600 hover:bg-blue-50 hover:text-blue-700 '
                 }`}
               >
                 <Target className="h-6 w-6" />
@@ -46,13 +49,14 @@ const App = () => {
                   <div className="hidden md:block text-xs opacity-75">Compare two funds</div>
                 </div>
               </button>
-              
+
               <button
+                aria-pressed={activeTab === 'portfolio'}
                 onClick={() => handleTabChange('portfolio')}
-                className={`p-2 text-xs md:p-4 md:text-base rounded-lg font-medium transition-all duration-200 flex flex-col items-center space-y-2 ${
-                  activeTab === 'portfolio' 
-                    ? 'bg-gradient-to-r from-green-500 to-green-600 text-white shadow-lg transform scale-105' 
-                    : 'text-gray-600 hover:bg-green-50 hover:text-green-700 hover:scale-102'
+                className={`px-1 py-2 text-xs sm:text-sm md:p-3 md:text-base rounded-lg font-medium transition-colors flex flex-col items-center space-y-1 ${
+                  activeTab === 'portfolio'
+                    ? 'bg-gradient-to-r from-green-700 to-green-800 text-white shadow-sm'
+                    : 'text-gray-600 hover:bg-green-50 hover:text-green-700 '
                 }`}
               >
                 <Briefcase className="h-6 w-6" />
@@ -61,13 +65,14 @@ const App = () => {
                   <div className="hidden md:block text-xs opacity-75">Plan a mix of funds</div>
                 </div>
               </button>
-              
+
               <button
+                aria-pressed={activeTab === 'multisip'}
                 onClick={() => handleTabChange('multisip')}
-                className={`p-2 text-xs md:p-4 md:text-base rounded-lg font-medium transition-all duration-200 flex flex-col items-center space-y-2 ${
-                  activeTab === 'multisip' 
-                    ? 'bg-gradient-to-r from-purple-500 to-purple-600 text-white shadow-lg transform scale-105' 
-                    : 'text-gray-600 hover:bg-purple-50 hover:text-purple-700 hover:scale-102'
+                className={`px-1 py-2 text-xs sm:text-sm md:p-3 md:text-base rounded-lg font-medium transition-colors flex flex-col items-center space-y-1 ${
+                  activeTab === 'multisip'
+                    ? 'bg-gradient-to-r from-purple-600 to-purple-700 text-white shadow-sm'
+                    : 'text-gray-600 hover:bg-purple-50 hover:text-purple-700 '
                 }`}
               >
                 <Calculator className="h-6 w-6" />
@@ -80,15 +85,16 @@ const App = () => {
           </div>
         </div>
 
-        {/* Main Content */}
+        <main>
+          <Suspense fallback={<p role="status">Loading calculator…</p>}>
         {activeTab === 'fund-analysis' && (
           <FundAnalysis />
         )}
-        
+
         {activeTab === 'portfolio' && (
           <>
             {portfolioSuccess && (
-              <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
+              <div id="portfolio-saved" tabIndex={-1} role="status" className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
                 <div className="flex items-center">
                   <CheckCircle className="h-5 w-5 text-green-600 mr-2" />
                   <div className="flex-1">
@@ -97,10 +103,10 @@ const App = () => {
                       "{portfolioSuccess.portfolio.name}" with {portfolioSuccess.portfolio.funds.length} funds
                     </p>
                     <div className="mt-2 text-xs text-green-600">
-                      {portfolioSuccess.portfolio.totalMonthlyInvestment > 0 && 
+                      {portfolioSuccess.portfolio.totalMonthlyInvestment > 0 &&
                         `Monthly SIP: ₹${portfolioSuccess.portfolio.totalMonthlyInvestment.toLocaleString()}`
                       }
-                      {portfolioSuccess.portfolio.totalLumpSumInvestment > 0 && 
+                      {portfolioSuccess.portfolio.totalLumpSumInvestment > 0 &&
                         ` | Lump Sum: ₹${portfolioSuccess.portfolio.totalLumpSumInvestment.toLocaleString()}`
                       }
                     </div>
@@ -118,21 +124,22 @@ const App = () => {
               setPortfolioSuccess(portfolio);
               // Auto-scroll to success message
               setTimeout(() => {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                document.getElementById('portfolio-saved')?.focus();
               }, 100);
             }} />
           </>
         )}
-        
+
         {activeTab === 'multisip' && (
           <MultiSipCalculator />
         )}
-        
-        {/* Footer */}
-        <div className="mt-12 text-center text-gray-500 text-sm">
+
+          </Suspense>
+        </main>
+        <footer className="mt-6 text-center text-gray-600 text-sm">
           <p>Historical NAVs from MFAPI.in. Price indices from Yahoo Finance. Educational simulations only.</p>
           <p className="mt-1">Search terms and scheme codes go to the server. Your amounts, dates and portfolio stay in this browser.</p>
-        </div>
+        </footer>
       </div>
     </div>
   );

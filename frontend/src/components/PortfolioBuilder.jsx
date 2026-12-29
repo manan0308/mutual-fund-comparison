@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import FundSearchDropdown from './FundSearchDropdown';
 import { Trash2, PieChart, Download } from 'lucide-react';
-import { PieChart as RechartsPieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
+import { PieChart as RechartsPieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { getDefaultBenchmarkIndex } from '../utils/formDefaults';
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82CA9D', '#FFC658', '#FF7C7C'];
@@ -17,7 +17,7 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
       alert('Fund already added to portfolio');
       return;
     }
-    
+
     if (selectedFunds.length >= 10) {
       alert('Maximum 10 funds allowed per portfolio');
       return;
@@ -25,8 +25,8 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
 
     // Add fund with individual investment settings
     const today = new Date().toISOString().split('T')[0];
-    setSelectedFunds([...selectedFunds, { 
-      ...fund, 
+    setSelectedFunds([...selectedFunds, {
+      ...fund,
       investmentType: 'sip',
       amount: 5000,
       startDate: today,
@@ -39,7 +39,7 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
   };
 
   const updateFundConfig = (schemeCode, field, value) => {
-    setSelectedFunds(selectedFunds.map(fund => 
+    setSelectedFunds(selectedFunds.map(fund =>
       fund.schemeCode === schemeCode ? { ...fund, [field]: value } : fund
     ));
   };
@@ -124,7 +124,7 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
 
   const autoDistribute = () => {
     if (selectedFunds.length === 0) return;
-    
+
     const baseAmount = 5000;
     setSelectedFunds(selectedFunds.map(fund => ({
       ...fund,
@@ -149,19 +149,20 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-xl shadow-lg p-6">
-        <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center">
+      <div className="bg-white rounded-xl shadow-sm border border-blue-100 p-4 sm:p-6">
+        <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-3 sm:mb-5 flex items-center">
           <PieChart className="mr-2 h-6 w-6 text-green-600" />
           Portfolio Builder
         </h2>
 
+        <p className="text-sm text-gray-600 mb-4">Plan contributions for up to ten funds. Download your plan before switching modes to keep a copy.</p>
         {/* Portfolio Settings */}
-        <div className="grid md:grid-cols-2 gap-6 mb-6">
+        <div className="grid md:grid-cols-2 gap-4 mb-5">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="portfolio-name" className="block text-sm font-medium text-gray-700 mb-2">
               Portfolio name
             </label>
-            <input
+            <input id="portfolio-name"
               type="text"
               value={portfolioName}
               onChange={(e) => setPortfolioName(e.target.value)}
@@ -171,10 +172,10 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="portfolio-index" className="block text-sm font-medium text-gray-700 mb-2">
               Benchmark to record in the plan
             </label>
-            <select
+            <select id="portfolio-index"
               value={benchmarkIndex}
               onChange={(e) => setBenchmarkIndex(e.target.value)}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
@@ -190,10 +191,10 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
 
         {/* Add Funds */}
         <div className="mb-6">
-          <label className="block text-sm font-medium text-gray-700 mb-2">
+          <label htmlFor="portfolio-search" className="block text-sm font-medium text-gray-700 mb-2">
             Add Funds to Portfolio
           </label>
-          <FundSearchDropdown 
+          <FundSearchDropdown id="portfolio-search"
             placeholder="Search and add funds..."
             value={null}
             onChange={addFund}
@@ -204,8 +205,8 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
 
       {/* Fund Configuration */}
       {selectedFunds.length > 0 && (
-        <div className="bg-white rounded-xl shadow-lg p-6">
-          <div className="flex justify-between items-center mb-6">
+        <div className="bg-white rounded-xl shadow-sm border border-blue-100 p-4 sm:p-6">
+          <div className="flex flex-wrap gap-2 justify-between items-center mb-4">
             <h3 className="text-xl font-semibold text-gray-900">
               Fund Configuration ({selectedFunds.length}/10)
             </h3>
@@ -213,7 +214,7 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
               onClick={autoDistribute}
               className="px-4 py-2 bg-green-100 text-green-700 rounded-lg hover:bg-green-200 transition-colors text-sm"
             >
-              Auto Distribute ₹5000
+              Set each to ₹5,000
             </button>
           </div>
 
@@ -227,21 +228,22 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
                     <p className="text-sm text-gray-500">{fund.category}</p>
                   </div>
                   <button
+                    aria-label={`Remove ${fund.name}`}
                     onClick={() => removeFund(fund.schemeCode)}
-                    className="p-1 text-red-500 hover:bg-red-50 rounded"
+                    className="grid place-items-center w-11 h-11 shrink-0 text-red-600 hover:bg-red-50 rounded-lg"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
 
                 {/* Investment Configuration */}
-                <div className="grid md:grid-cols-4 gap-4">
+                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   {/* Investment Type */}
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">
+                    <label htmlFor={`plan-type-${fund.schemeCode}`} className="block text-xs font-medium text-gray-600 mb-1">
                       Investment Type
                     </label>
-                    <select
+                    <select id={`plan-type-${fund.schemeCode}`}
                       value={fund.investmentType}
                       onChange={(e) => updateFundConfig(fund.schemeCode, 'investmentType', e.target.value)}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-green-500"
@@ -253,13 +255,13 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
 
                   {/* Amount */}
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">
+                    <label htmlFor={`plan-amount-${fund.schemeCode}`} className="block text-xs font-medium text-gray-600 mb-1">
                       {fund.investmentType === 'sip' ? 'Monthly Amount' : 'Lump Sum Amount'}
                     </label>
                     <div className="relative">
                       <span className="absolute left-2 top-2 text-gray-500 text-sm">₹</span>
-                      <input
-                        type="number"
+                      <input id={`plan-amount-${fund.schemeCode}`}
+                        type="number" inputMode="decimal"
                         value={fund.amount}
                         onChange={(e) => updateFundConfig(fund.schemeCode, 'amount', e.target.value)}
                         className="w-full pl-6 pr-3 py-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-green-500"
@@ -271,10 +273,10 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
 
                   {/* Start Date */}
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">
+                    <label htmlFor={`plan-date-${fund.schemeCode}`} className="block text-xs font-medium text-gray-600 mb-1">
                       Start Date
                     </label>
-                    <input
+                    <input id={`plan-date-${fund.schemeCode}`}
                       type="date"
                       value={fund.startDate}
                       onChange={(e) => updateFundConfig(fund.schemeCode, 'startDate', e.target.value)}
@@ -285,15 +287,15 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
                   {/* SIP Duration (only for SIP) */}
                   {fund.investmentType === 'sip' && (
                     <div>
-                      <label className="block text-xs font-medium text-gray-600 mb-1">
+                      <label htmlFor={`plan-duration-${fund.schemeCode}`} className="block text-xs font-medium text-gray-600 mb-1">
                         SIP Duration
                       </label>
                       <div className="relative">
-                        <input
-                          type="number"
+                        <input id={`plan-duration-${fund.schemeCode}`}
+                          type="number" inputMode="decimal"
                           value={fund.sipDuration}
                           onChange={(e) => updateFundConfig(fund.schemeCode, 'sipDuration', e.target.value)}
-                          className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-green-500"
+                          className="w-full pl-3 pr-16 py-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-green-500"
                           placeholder="60"
                           min="12"
                           max="600"
@@ -311,7 +313,7 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
                 <div className="mt-3 p-3 bg-gray-50 rounded-md">
                   <div className="flex justify-between text-sm">
                     <span className="text-gray-600">
-                      {fund.investmentType === 'sip' 
+                      {fund.investmentType === 'sip'
                         ? `Total Investment: ₹${((fund.amount || 0) * (fund.sipDuration || 0)).toLocaleString()}`
                         : `Investment: ₹${(fund.amount || 0).toLocaleString()}`
                       }
@@ -336,7 +338,7 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
                 </div>
               </div>
             )}
-            
+
             {lumpSumFunds > 0 && (
               <div className="p-4 bg-green-50 rounded-lg">
                 <h4 className="font-semibold text-green-900 mb-2">Lump Sum Investments</h4>
@@ -352,18 +354,17 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
 
       {/* Portfolio Visualization */}
       {chartData.length > 0 && (
-        <div className="bg-white rounded-xl shadow-lg p-6">
+        <div className="bg-white rounded-xl shadow-sm border border-blue-100 p-4 sm:p-6">
           <h3 className="text-xl font-semibold text-gray-900 mb-4">Planned contributions over the full term</h3>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <RechartsPieChart>
                 <Pie
+                  isAnimationActive={false}
                   data={chartData}
                   cx="50%"
                   cy="50%"
-                  labelLine={false}
-                  label={({value, type}) => `₹${value.toLocaleString()} (${type})`}
-                  outerRadius={80}
+                  outerRadius="85%" innerRadius="48%"
                   fill="#8884d8"
                   dataKey="value"
                 >
@@ -372,21 +373,21 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
                   ))}
                 </Pie>
                 <Tooltip formatter={(value, name, props) => [`₹${value.toLocaleString()}`, `${props.payload.type.toUpperCase()}`]} />
-                <Legend />
               </RechartsPieChart>
             </ResponsiveContainer>
           </div>
-          
+
           {/* Legend with details */}
           <div className="mt-4 grid md:grid-cols-2 gap-2">
             {chartData.map((fund, index) => (
               <div key={index} className="flex items-center gap-2 text-sm">
-                <div 
-                  className="w-3 h-3 rounded-full" 
+                <div
+                  className="w-3 h-3 shrink-0 rounded-full"
                   style={{ backgroundColor: COLORS[index % COLORS.length] }}
                 ></div>
                 <span className="text-gray-700">
-                  {fund.name} - ₹{fund.value.toLocaleString()} ({fund.type})
+                  {fund.name}
+                  <strong className="block tabular-nums">₹{fund.value.toLocaleString('en-IN')} · {fund.type === 'sip' ? 'SIP' : 'Lump sum'}</strong>
                 </span>
               </div>
             ))}
@@ -396,11 +397,11 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
 
       {/* Create Portfolio Button */}
       {selectedFunds.length > 0 && (
-        <div className="bg-white rounded-xl shadow-lg p-6">
+        <div className="bg-white rounded-xl shadow-sm border border-blue-100 p-4 sm:p-6">
           <button
             onClick={createPortfolio}
             disabled={!portfolioName.trim() || selectedFunds.length < 1 || loading}
-            className="w-full bg-gradient-to-r from-green-500 to-green-600 text-white py-4 px-6 rounded-lg hover:from-green-600 hover:to-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-all duration-200 font-medium flex items-center justify-center text-lg shadow-lg"
+            className="w-full bg-gradient-to-r from-green-700 to-green-800 text-white py-3 px-2 sm:px-6 rounded-lg hover:from-green-600 hover:to-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-all duration-200 font-medium flex items-center justify-center text-base sm:text-lg shadow-sm"
           >
             {loading ? (
               <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white mr-3"></div>
@@ -409,7 +410,7 @@ const PortfolioBuilder = ({ onPortfolioCreate }) => {
             )}
             {loading ? 'Preparing file...' : 'Download portfolio plan'}
           </button>
-          
+
           <div className="mt-3 text-center text-sm text-gray-500">
             Download a JSON file with {selectedFunds.length} fund{selectedFunds.length > 1 ? 's' : ''}
           </div>

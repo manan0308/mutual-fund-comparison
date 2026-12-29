@@ -1,10 +1,41 @@
 # Mutual Fund Regret Calculator
 
-Compare the same rupee investment in two Indian mutual funds. Enter a monthly SIP or a lump sum and see the difference at the last available common NAV. Select the Parag Parikh Flexi Cap shortcut to compare its direct and regular growth plans. You can also search by name or six-digit scheme code.
+**[Open the calculator](https://www.mananagarwal.in/ai-tinkering/mutual-fund/)** · [All apps](https://www.mananagarwal.in/apps/)
+
+What would the same investment have been worth in a different Indian mutual fund? Compare a monthly systematic investment plan (SIP) or a lump sum across two funds. See the rupee difference, total invested, end values and cumulative returns.
+
+## Try a direct versus regular plan
+
+1. Open **Fund Analysis** and choose **Load Parag Parikh Flexi Cap · Direct vs Regular**. To find the same growth plans manually, search for scheme codes `122639` and `122640`. You can also search by name.
+2. Choose **SIP (Monthly)**, enter **₹10,000**, and select **1 January 2021** through **31 December 2025**. To try a single investment, switch to **Lump Sum**.
+3. Choose **Compare funds**. Read the actual purchase and valuation dates alongside the rupee gap. A price index appears when matching quotes are available.
+
+These dates and amounts are examples. A historical gap between direct and regular plans measures the difference in their net performance. It cannot establish the exact amount paid to a distributor or predict future returns.
+
+## Two more ways to use the calculator
+
+| Mode | What to enter | What you get |
+| --- | --- | --- |
+| **Portfolio Builder** | Name a plan, add up to ten funds and enter each contribution, frequency and start date. | A breakdown of planned contributions and a downloadable `portfolio.json`. Save the file before changing tabs. |
+| **Multi-SIP Calculator** | Add two to ten funds, set a monthly amount and completed duration, then assign percentages totalling 100% or choose **Auto Balance**. | A replay of the combined SIP, a payment-date chart and each fund’s contribution to the end value. |
+
+For keyboard search, type at least two characters, move through the matches with the arrow keys and press Enter to choose a scheme. Escape closes the list.
+
+## How to read the result
+
+The calculator buys units on the first common date with positive net asset values (NAVs) on or after each due date. Monthly payments keep the original day of the month, capped at month-end. A delay longer than seven days produces an error. Each investment buys the amount divided by its purchase NAV.
+
+End values use the accumulated units and the last shared NAV on or before the chosen end date. Multi-SIP uses the last common NAV before the next payment would be due. The percentage return is the gain or loss divided by total contributions, without annualisation. Check the displayed valuation date, especially for discontinued schemes or delayed price feeds.
+
+Historical NAVs come from [MFAPI](https://www.mfapi.in/docs/). The optional Yahoo Finance comparison uses up to ten years of price index observations and excludes dividends. Missing index quotes leave the two-fund comparison available. The simulation excludes taxes, exit loads and cash distributions. Use growth options for a like-for-like comparison.
+
+## Privacy
+
+Calculations run in the browser. Amounts, allocations, dates and portfolio names stay on your device. Search terms and public scheme or index identifiers go to a read-only Node service, which requests public market data and caches responses in memory for up to 30 minutes. It has no account, order, upload or portfolio storage routes. A downloaded portfolio file contains the details you entered. Keep it private.
 
 ## Run locally
 
-Use Node.js 20 or newer and npm. The public calculator needs no database, API key or environment file.
+Use Node.js 22.13+ and npm. The calculator requires internet access for searches and quotes. No database, API key or environment file is required.
 
 ```sh
 git clone https://github.com/manan0308/mutual-fund-comparison.git
@@ -15,47 +46,6 @@ npm run build
 npm start
 ```
 
-Open [the calculator](http://127.0.0.1:3001/). Click **Load Parag Parikh Flexi Cap · Direct vs Regular**, then **Compare funds**. The shortcut uses the same live data paths as manual search. Search and valuation require internet access. The tests use local fixtures.
+Open [the local calculator](http://127.0.0.1:3001/). The tests run offline with fixtures. For hot reload, leave the Node service running and use `npm run dev` in a second terminal. See [development and deployment](LOCAL_SETUP.md) and the [manual checks](test_scenarios.md).
 
-- **Fund Analysis** shows the rupee gap between the two plans and each plan’s cumulative return. An optional price index appears when matching observations are available.
-- **Portfolio Builder** lets you plan contributions and download a JSON file. Save the file before changing tabs.
-- **Multi-SIP Calculator** replays a completed period across two to ten funds. Enter percentages totalling 100% or choose **Auto Balance**.
-
-## How a comparison works
-
-1. Use the dates for which both funds have positive NAVs. Buy on the first common date on or after the selected start. Each subsequent SIP is due on the same calendar day of the month, capped at month-end. A delay over seven days produces an error.
-2. Divide each contribution by its purchase NAV to obtain units. Multiply accumulated units by the final common NAV on or before the selected end date. Check the date shown, particularly for discontinued plans or delayed data.
-3. Compare the two end values. The percentage shown is gain or loss divided by total contributions. The multi-fund view uses the last common NAV before the next instalment would be due.
-
-Historical NAVs come from [MFAPI](https://www.mfapi.in/docs/). Yahoo Finance provides optional price index observations for up to ten years. A missing purchase or valuation quote leaves the comparison between funds intact. Price index results exclude dividends.
-
-The simulation excludes exit loads, taxes and cash distributions. Prefer growth options for like-for-like comparisons. The gap between direct and regular plan NAVs reflects differences in net performance. It cannot establish the exact amount of distributor compensation. These are historical illustrations.
-
-## Privacy and deployment
-
-The React frontend performs all calculations in the browser. Amounts, allocations, dates and portfolio names stay on the device. The Node server receives searches and public scheme or index identifiers, requests the corresponding public data and caches responses in memory for up to 30 minutes. The server has no account, upload, order or portfolio storage routes. It does not write request logs.
-
-Build once and copy **server.cjs** and **frontend/build/** together, preserving their relative paths. The runtime uses Node built-ins only. Run as an unprivileged account behind an HTTPS reverse proxy. Configure request limits and log retention at the proxy. The server listens on the IPv4 loopback interface.
-
-```sh
-PORT=3001 node server.cjs
-```
-
-Use a trailing slash for a subpath. For example, the following Nginx locations strip the prefix so the same build also works at the domain root.
-
-```nginx
-location = /mutual-fund { return 308 /mutual-fund/; }
-location /mutual-fund/ {
-    access_log off;
-    proxy_pass http://127.0.0.1:3001/;
-}
-```
-
-Check readiness and a live search separately.
-
-```sh
-curl -fsS http://127.0.0.1:3001/health
-curl -fsS 'http://127.0.0.1:3001/api/funds?search=122639'
-```
-
-See [LOCAL_SETUP.md](LOCAL_SETUP.md) for development. The older Express and PostgreSQL experiments remain under `backend/`, `database/` and `scripts/` for reference. The public app uses `server.cjs`. Keep the older unauthenticated write routes private.
+The public app uses `server.cjs` and the Vite build in `frontend/build/`. The older Express and PostgreSQL experiments in `backend/`, `database/` and `scripts/` are separate. Keep those experimental write routes private.

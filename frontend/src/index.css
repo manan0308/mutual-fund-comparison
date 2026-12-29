@@ -1,5 +1,53 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss" source("./");
 
-input { min-width: 0; }
+/* Keep the keyboard and native date picker usable in narrow layouts. */
+.calculator :is(input, select, button) {
+  min-height: 44px;
+  max-width: 100%;
+  scroll-margin-block: 1rem;
+  touch-action: manipulation;
+}
+.calculator :is(input, select) {
+  min-width: 0;
+  font-size: 1rem;
+  background-color: white;
+}
+.calculator input[type="date"] {
+  display: block;
+  width: 100%;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.calculator [type="date"]::-webkit-date-and-time-value { text-align: left; }
+.calculator :is(button, [role="option"]):not(:disabled) { cursor:pointer; }
+.calculator button:disabled { cursor: not-allowed; }
+.calculator :is(button, input, select, [tabindex]):focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+}
+.calculator :is(input, select, [role="region"], section) { scroll-margin-top: 1rem; }
+.calculator :is(.grid, .flex) > * { min-width: 0; }
+.calculator :is(.grid, .flex) > svg { flex-shrink: 0; }
+.calculator :is(main, [role="status"]) { overflow-wrap: anywhere; }
+.calculator .mode-switch { text-wrap: balance; }
+.calculator .mode-switch button[aria-pressed="true"] { color: white; }
+.calculator .allocation-fields { display:grid; grid-template-columns: 5rem auto minmax(0,1fr) 44px; }
+.calculator .allocation-fields > div { width:auto; font-variant-numeric: tabular-nums; }
+.calculator .allocation-fields input { width:100%; }
+.calculator .search-results [role="listbox"] {
+  max-height: min(16rem, 34dvh);
+  touch-action: pan-y;
+}
+.calculator .result-grid .justify-between { gap: 0.5rem; flex-wrap:wrap; }
+.calculator .result-grid .justify-between span:last-child { font-variant-numeric:tabular-nums; }
+.calculator .recharts-tooltip-wrapper { max-width: min(15rem, 56vw); font-size: 0.8125rem; }
+.calculator .recharts-tooltip-wrapper > div { white-space: normal !important; }
+@media (max-width: 639px) {
+  .calculator .mode-switch svg { width: 20px; height:20px; }
+  .calculator .fund-picker input { scroll-margin-top: 10dvh; }
+  .calculator :is(h2, h3) { text-wrap: balance; }
+  .calculator .result-grid .justify-between > span { flex-basis:auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calculator * { transition: none !important; animation: none !important; }
+}

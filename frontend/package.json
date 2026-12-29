@@ -2,35 +2,27 @@
   "name": "mf-comparison-frontend",
   "version": "1.0.0",
   "private": true,
-  "dependencies": {
-    "axios": "^1.4.0",
-    "lucide-react": "^0.263.1",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-scripts": "5.0.1",
-    "recharts": "^2.8.0"
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test",
-    "eject": "react-scripts eject"
+    "start": "vite",
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test src/services/*.test.js"
   },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
+  "dependencies": {
+    "lucide-react": "0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "recharts": "^3.11.3",
+    "react-is": "^18.3.1"
   },
-  "proxy": "http://127.0.0.1:3001",
   "devDependencies": {
-    "tailwindcss": "3.4.17"
-  },
-  "homepage": "."
+    "@vitejs/plugin-react": "6.0.2",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.6",
+    "@tailwindcss/vite": "4.3.5"
+  }
 }

@@ -1,15 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Calendar, IndianRupee, BarChart3, Target, AlertCircle, TrendingUp, Activity } from 'lucide-react';
 import FundSearchDropdown from './FundSearchDropdown';
 import { apiService } from '../services/api';
-import { 
-  getDefaultSipAmount, 
-  getDefaultLumpAmount, 
-  getDefaultStartDate, 
-  getDefaultEndDate, 
-  getDefaultLumpDate, 
-  getDefaultBenchmarkIndex, 
-  getDefaultInvestmentType 
+import {
+  getDefaultSipAmount,
+  getDefaultLumpAmount,
+  getDefaultStartDate,
+  getDefaultEndDate,
+  getDefaultLumpDate,
+  getDefaultBenchmarkIndex,
+  getDefaultInvestmentType
 } from '../utils/formDefaults';
 
 const FundAnalysis = () => {
@@ -25,6 +25,11 @@ const FundAnalysis = () => {
   const [results, setResults] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+
+  const output = useRef(null);
+  useEffect(() => {
+    if (results) output.current?.focus();
+  }, [results]);
 
   const availableIndices = {
     nifty50: { name: 'Nifty 50', description: 'Top 50 companies by market cap' },
@@ -114,7 +119,7 @@ const FundAnalysis = () => {
       };
 
       const response = await apiService.compareFundsWithIndex(comparisonParams);
-      
+
       setResults({
         fund1: response.current, fund2: response.comparison, index: response.index,
         benchmark: availableIndices[benchmarkIndex].name,
@@ -148,14 +153,14 @@ const FundAnalysis = () => {
     if (!indexValue) {
       return fund1Value > fund2Value ? 'fund1' : 'fund2';
     }
-    
+
     const values = [
       { name: 'fund1', value: fund1Value },
       { name: 'fund2', value: fund2Value },
       { name: 'index', value: indexValue }
     ];
-    
-    return values.reduce((best, current) => 
+
+    return values.reduce((best, current) =>
       current.value > best.value ? current : best
     ).name;
   };
@@ -163,29 +168,28 @@ const FundAnalysis = () => {
   return (
     <div className="space-y-6">
       {/* Fund Analysis Header */}
-      <div className="bg-white rounded-xl shadow-lg p-6">
-        <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center">
+      <div className="bg-white rounded-xl shadow-sm border border-blue-100 p-4 sm:p-6">
+        <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-3 sm:mb-5 flex items-center">
           <Target className="mr-2 h-6 w-6 text-blue-600" />
           Compare two funds
         </h2>
-        
-        <p className="text-gray-600 mb-3">
-          Search by fund name or six-digit scheme code. To compare direct and regular plans, select the growth option of each.
-          Values exclude taxes, exit loads and cash payouts. The optional index uses prices without dividends.
+
+        <p className="text-sm sm:text-base text-gray-600 mb-3">
+          Search by name or six-digit scheme code. Choose growth plans to compare direct and regular options.
         </p>
 
         <button type="button" disabled={loading} onClick={loadPlanPair}
-          className="text-blue-700 underline underline-offset-4 mb-6 text-sm font-medium">
+          className="w-full sm:w-auto text-blue-800 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-lg px-3 py-2 mb-4 text-sm font-medium">
           Load Parag Parikh Flexi Cap · Direct vs Regular
         </button>
 
         {/* Fund Selection */}
-        <div className="grid md:grid-cols-3 gap-6 mb-6">
+        <div className="grid md:grid-cols-3 gap-4 mb-5">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Fund 1 (Your Fund) *
+            <label htmlFor="first-fund" className="block text-sm font-medium text-gray-700 mb-2">
+              Fund 1
             </label>
-            <FundSearchDropdown
+            <FundSearchDropdown id="first-fund"
               value={selectedFund1}
               onChange={setSelectedFund1}
               placeholder="Search for Fund 1..."
@@ -193,10 +197,10 @@ const FundAnalysis = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Fund 2 (Compare Against) *
+            <label htmlFor="second-fund" className="block text-sm font-medium text-gray-700 mb-2">
+              Fund 2
             </label>
-            <FundSearchDropdown
+            <FundSearchDropdown id="second-fund"
               value={selectedFund2}
               onChange={setSelectedFund2}
               placeholder="Search for Fund 2..."
@@ -205,10 +209,10 @@ const FundAnalysis = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="benchmark" className="block text-sm font-medium text-gray-700 mb-2">
               Benchmark index
             </label>
-            <select
+            <select id="benchmark"
               value={benchmarkIndex}
               onChange={(e) => setBenchmarkIndex(e.target.value)}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
@@ -224,14 +228,15 @@ const FundAnalysis = () => {
 
         {/* Investment Type Selection */}
         <div className="mb-6">
-          <label className="block text-sm font-medium text-gray-700 mb-3">Investment Type *</label>
-          <div className="grid grid-cols-2 gap-4">
+          <p id="investment-label" className="text-sm font-medium text-gray-700 mb-2">Investment type</p>
+          <div role="group" aria-labelledby="investment-label" className="grid grid-cols-2 gap-2">
             <button
               type="button"
+              aria-pressed={investmentType === 'sip'}
               onClick={() => setInvestmentType('sip')}
-              className={`p-4 border-2 rounded-lg transition-all ${
-                investmentType === 'sip' 
-                  ? 'border-blue-500 bg-blue-50 text-blue-700' 
+              className={`py-2 px-1 sm:p-3 text-sm sm:text-base border-2 rounded-lg transition-colors ${
+                investmentType === 'sip'
+                  ? 'border-blue-500 bg-blue-50 text-blue-700'
                   : 'border-gray-200 hover:border-gray-300'
               }`}
             >
@@ -239,13 +244,14 @@ const FundAnalysis = () => {
               <div className="font-medium">SIP (Monthly)</div>
               <div className="hidden md:block text-sm text-gray-500">Systematic Investment Plan</div>
             </button>
-            
+
             <button
               type="button"
+              aria-pressed={investmentType === 'lump'}
               onClick={() => setInvestmentType('lump')}
-              className={`p-4 border-2 rounded-lg transition-all ${
-                investmentType === 'lump' 
-                  ? 'border-blue-500 bg-blue-50 text-blue-700' 
+              className={`py-2 px-1 sm:p-3 text-sm sm:text-base border-2 rounded-lg transition-colors ${
+                investmentType === 'lump'
+                  ? 'border-blue-500 bg-blue-50 text-blue-700'
                   : 'border-gray-200 hover:border-gray-300'
               }`}
             >
@@ -260,13 +266,13 @@ const FundAnalysis = () => {
         {investmentType === 'sip' ? (
           <div className="grid md:grid-cols-3 gap-4 mb-6">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Monthly SIP Amount *
+              <label htmlFor="sip" className="block text-sm font-medium text-gray-700 mb-2">
+                Monthly SIP amount (min ₹500)
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2 text-gray-500">₹</span>
-                <input
-                  type="number"
+                <input id="sip"
+                  type="number" inputMode="decimal"
                   value={sipAmount}
                   onChange={(e) => setSipAmount(e.target.value)}
                   className="w-full pl-8 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
@@ -275,10 +281,10 @@ const FundAnalysis = () => {
                 />
               </div>
             </div>
-            
+
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Start Date *</label>
-              <input
+              <label htmlFor="sip-start" className="block text-sm font-medium text-gray-700 mb-2">Start date</label>
+              <input id="sip-start"
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
@@ -286,10 +292,10 @@ const FundAnalysis = () => {
                 max={new Date().toISOString().split('T')[0]}
               />
             </div>
-            
+
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">End Date *</label>
-              <input
+              <label htmlFor="sip-end" className="block text-sm font-medium text-gray-700 mb-2">End date</label>
+              <input id="sip-end"
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
@@ -301,13 +307,13 @@ const FundAnalysis = () => {
         ) : (
           <div className="grid md:grid-cols-3 gap-4 mb-6">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Investment Amount *
+              <label htmlFor="total-amount" className="block text-sm font-medium text-gray-700 mb-2">
+                Lump sum (min ₹1,000)
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2 text-gray-500">₹</span>
-                <input
-                  type="number"
+                <input id="total-amount"
+                  type="number" inputMode="decimal"
                   value={lumpAmount}
                   onChange={(e) => setLumpAmount(e.target.value)}
                   className="w-full pl-8 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
@@ -316,10 +322,10 @@ const FundAnalysis = () => {
                 />
               </div>
             </div>
-            
+
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Investment Date *</label>
-              <input
+              <label htmlFor="purchase" className="block text-sm font-medium text-gray-700 mb-2">Investment date</label>
+              <input id="purchase"
                 type="date"
                 value={lumpDate}
                 onChange={(e) => setLumpDate(e.target.value)}
@@ -328,8 +334,8 @@ const FundAnalysis = () => {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">End Date *</label>
-              <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)}
+              <label htmlFor="lump-end" className="block text-sm font-medium text-gray-700 mb-2">End date</label>
+              <input id="lump-end" type="date" value={endDate} onChange={e => setEndDate(e.target.value)}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg" max={getDefaultEndDate()} />
             </div>
           </div>
@@ -337,7 +343,7 @@ const FundAnalysis = () => {
 
         {/* Error Display */}
         {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+          <div role="alert" className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
             <div className="flex items-center">
               <AlertCircle className="h-5 w-5 text-red-600 mr-2" />
               <span className="text-sm text-red-700">{error}</span>
@@ -363,14 +369,15 @@ const FundAnalysis = () => {
             </>
           )}
         </button>
+        <p className="text-sm text-gray-600 mt-3">Values exclude taxes, exit loads and cash payouts. The optional price index excludes dividends.</p>
       </div>
 
       {/* Results Display */}
       {results && (
         <div className="space-y-6">
-          <div className="bg-indigo-900 text-white rounded-xl p-6" aria-live="polite">
+          <section ref={output} tabIndex={-1} aria-label="Comparison result" className="bg-indigo-900 text-white rounded-xl p-4 sm:p-6" aria-live="polite">
             <h3 className="text-sm font-medium text-indigo-100">Difference at {results.metadata.asOf}</h3>
-            <p className="text-3xl font-semibold mt-2">
+            <p className="text-2xl sm:text-3xl font-semibold mt-2">
               {formatCurrency(Math.abs(results.fund2.value - results.fund1.value))}
               {Math.round(results.fund2.value - results.fund1.value) === 0 ? ' difference' :
                 results.fund2.value > results.fund1.value ? ' more with Fund 2' : ' more with Fund 1'}
@@ -382,15 +389,15 @@ const FundAnalysis = () => {
             {!results.index && <p className="mt-2 text-sm text-indigo-100">
               {results.benchmark} prices were unavailable for one or more dates, so this comparison covers the funds only.
             </p>}
-          </div>
+          </section>
           {/* Performance Comparison */}
-          <div className="bg-white rounded-xl shadow-lg p-6">
-            <h3 className="text-xl font-semibold text-gray-900 mb-6 flex items-center">
+          <div className="bg-white rounded-xl shadow-sm border border-blue-100 p-4 sm:p-6">
+            <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-4 flex items-center">
               <TrendingUp className="mr-2 h-5 w-5 text-green-600" />
               Performance Comparison
             </h3>
 
-            <div className={`grid gap-6 ${results.index ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+            <div className={`result-grid grid gap-4 ${results.index ? 'lg:grid-cols-3' : 'md:grid-cols-2'}`}>
               {/* Fund 1 Performance */}
               <div className="p-4 bg-blue-50 rounded-lg">
                 <h4 className="font-semibold text-blue-900 mb-3 flex items-center">
